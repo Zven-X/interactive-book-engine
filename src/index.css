@@ -1,0 +1,224 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #F6F1E7;
+  --color-card: #FBF8F2;
+  --color-ink-wash: #EDE5D5;
+  --color-ink-primary: #1F1D1A;
+  --color-ink-secondary: #57524A;
+  --color-ochre: #A66A38;
+  --color-cinnabar: #B8432E;
+  --color-celadon: #4A6B5D;
+  --color-slate-ink: #5C6F82;
+
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", "Source Han Serif SC", Georgia, serif;
+  --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root {
+  --bg-paper: #F6F1E7;
+  --bg-card: #FBF8F2;
+  --bg-ink-wash: #EDE5D5;
+  --ink-primary: #1F1D1A;
+  --ink-secondary: #57524A;
+  --accent-ochre: #A66A38;
+  --accent-cinnabar: #B8432E;
+  --accent-celadon: #4A6B5D;
+  --accent-slate: #5C6F82;
+  --border-hairline: rgba(31, 29, 26, 0.12);
+  --shadow-editorial: 0 12px 36px -16px rgba(31, 29, 26, 0.14), 0 2px 8px -2px rgba(31, 29, 26, 0.06);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    overflow-x: clip;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% 0%, rgba(166, 106, 56, 0.055), transparent 68%),
+      radial-gradient(ellipse 60% 45% at 85% 95%, rgba(74, 107, 93, 0.045), transparent 70%);
+  }
+
+  h1, h2, h3, h4, .font-editorial {
+    font-family: var(--font-serif);
+    letter-spacing: 0.015em;
+  }
+
+  /* Custom editorial scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--bg-paper);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(87, 82, 74, 0.28);
+    border-radius: 9999px;
+    border: 2px solid var(--bg-paper);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(166, 106, 56, 0.55);
+  }
+}
+
+/* Subtle rice-paper fiber grain overlay */
+.bg-rice-paper,
+.rice-paper-grain {
+  background-color: var(--bg-paper);
+  background-image:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paperNoise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paperNoise)' opacity='0.042'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 20% 15%, rgba(251, 248, 242, 0.85), transparent 55%),
+    radial-gradient(circle at 80% 85%, rgba(237, 229, 213, 0.65), transparent 55%);
+}
+
+/* Editorial tapered ink-wash horizontal divider */
+.ink-divider {
+  position: relative;
+  height: 1px;
+  width: 100%;
+  border: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(31, 29, 26, 0.16) 15%,
+    rgba(31, 29, 26, 0.28) 50%,
+    rgba(31, 29, 26, 0.16) 85%,
+    transparent 100%
+  );
+}
+
+.ink-divider::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background-color: var(--accent-ochre);
+  opacity: 0.65;
+  box-shadow: 0 0 0 4px var(--bg-paper);
+}
+
+/* Authentic Chinese cinnabar seal stamp (篆刻印章) */
+.seal-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  color: var(--accent-cinnabar);
+  border: 2px solid var(--accent-cinnabar);
+  border-radius: 4px;
+  padding: 0.3rem 0.55rem;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(184, 67, 46, 0.08), rgba(184, 67, 46, 0.02));
+  box-shadow:
+    inset 0 0 0 1px rgba(184, 67, 46, 0.28),
+    0 1px 0 rgba(184, 67, 46, 0.12);
+  transform: rotate(-4deg);
+  user-select: none;
+  position: relative;
+}
+
+.seal-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px solid rgba(184, 67, 46, 0.35);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.seal-stamped {
+  background: var(--accent-cinnabar);
+  color: #FBF8F2;
+  border-color: var(--accent-cinnabar);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(251, 248, 242, 0.45),
+    0 4px 12px -4px rgba(184, 67, 46, 0.42);
+  animation: sealStampPress 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.seal-stamped::before {
+  border-color: rgba(251, 248, 242, 0.42);
+}
+
+@keyframes sealStampPress {
+  0% {
+    opacity: 0;
+    transform: scale(1.85) rotate(-14deg);
+    filter: blur(1.5px);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-3deg);
+    filter: blur(0);
+  }
+  78% {
+    transform: scale(1.04) rotate(-5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-4deg);
+  }
+}
+
+/* Gentle editorial Ken Burns slow pan & zoom for static illustrations */
+@keyframes kenBurnsSlow {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.06) translate3d(-1.2%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.animate-ken-burns {
+  animation: kenBurnsSlow 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Editorial card hover & focus polish */
+.editorial-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-editorial);
+}
+
+/* Vertical Chinese decorative typography helper */
+.writing-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-ken-burns {
+    animation: none;
+  }
+  .seal-stamped {
+    animation: none;
+  }
+}

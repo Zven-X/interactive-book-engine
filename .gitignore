@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+
+# Book content (copyrighted text, generated media) stays local.
+# Only the engine and books/_template are versioned.
+books/*
+!books/_template/

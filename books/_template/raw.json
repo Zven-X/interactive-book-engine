@@ -1,0 +1,23 @@
+{
+  "bookTitle": "示例之书",
+  "author": "佚名",
+  "chapters": {
+    "c1": {
+      "id": "c1",
+      "title": "第一章",
+      "paragraphs": [
+        "这是示例原文第一段。",
+        "这是示例原文第二段。"
+      ],
+      "charCount": 20
+    },
+    "c2": {
+      "id": "c2",
+      "title": "第二章",
+      "paragraphs": [
+        "这是第二章的示例原文。"
+      ],
+      "charCount": 11
+    }
+  }
+}
