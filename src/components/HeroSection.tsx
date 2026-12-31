@@ -118,7 +118,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 className="inline-flex items-center gap-2 rounded-full border border-[#FBF8F2]/30 bg-[#FBF8F2]/15 px-4 py-3 text-sm font-medium text-[#FBF8F2] backdrop-blur-md transition hover:bg-[#FBF8F2]/25 cursor-pointer"
               >
                 <BookOpenText className="h-4 w-4" />
-                <span>读{book.raw.preface?.title || '序言'}</span>
+                <span>读{book.copy.frontMatter?.prefaceTitle || '序言'}</span>
               </button>
             </div>
           </div>

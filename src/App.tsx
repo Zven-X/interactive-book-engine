@@ -17,10 +17,11 @@ import { CompanionBooksSection } from './components/CompanionBooksSection';
 const {
   acts: ACTS,
   chapters: CHAPTERS,
+  companionBooks: COMPANION_BOOKS = [],
   graphEdges: GRAPH_EDGES,
   graphNodes: GRAPH_NODES,
   hero: HERO_DATA,
-  raw: rawEpub,
+  loadRaw,
   labs: LABS,
 } = book;
 
@@ -240,7 +241,7 @@ export function App() {
       {/* Epilogue: 14-Seal Ex-Libris Collector Tray + Postscript + 4 Companion Works */}
       <CompanionBooksSection
         chapters={CHAPTERS}
-        companionBooks={rawEpub.companionBooks ?? []}
+        companionBooks={COMPANION_BOOKS}
         earnedSeals={earnedSeals}
         readChapters={readChapters}
         onJumpToChapter={handleJumpToChapter}
@@ -260,11 +261,11 @@ export function App() {
         onJumpToChapter={handleJumpToChapter}
       />
 
-      {/* Full Verbatim Original Text Slide-Over Drawer */}
+      {/* Full Verbatim Original Text Slide-Over Drawer (lazy-loads raw.json on open) */}
       <OriginalTextDrawer
         isOpen={originalTextTarget !== null}
         targetId={originalTextTarget}
-        rawEpub={rawEpub}
+        loadRaw={loadRaw}
         chapters={CHAPTERS}
         onClose={() => setOriginalTextTarget(null)}
         onSelectTarget={(nextTarget) => setOriginalTextTarget(nextTarget)}

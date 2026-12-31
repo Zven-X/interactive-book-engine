@@ -1,0 +1,216 @@
+# Dynamic Multi-Book Build & Dual-Line Deployment Workflow
+#
+# Locked Architecture (Root domain `sosoo.top` stays on Alibaba Cloud DNS — no NS migration):
+#   - Public Engine Repo : Zven-X/interactive-book-engine (this repository)
+#   - Private Books Repo : Zven-X/book2html-books (lightweight books/<slug> text/config/labs only)
+#   - Object Storage     : Cloudflare R2 (heavy WebP illustrations & MP4 loops)
+#                          served via Alibaba Cloud ESA edge cache at https://book2html-media.sosoo.top/<slug>
+#   - Primary CN Line    : Alibaba Cloud ESA Pages -> book2html.sosoo.top (ICP-filed Mainland China nodes)
+#   - Global Line        : Cloudflare Pages (`wrangler pages deploy`) -> book2html-cf.sosoo.top
+#                          (Cloudflare Pages supports external DNS CNAME without migrating sosoo.top NS)
+#   - Optional Fallback  : Tencent Cloud EdgeOne Pages (`edgeone.json`)
+#
+# GitHub Repository Variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   - PRIVATE_BOOKS_REPO       : Default "Zven-X/book2html-books"
+#   - PRIVATE_BOOKS_REF        : Branch/tag of private books repo (default: "main")
+#   - MEDIA_BASE_URL_TEMPLATE  : CDN prefix template (default: "https://book2html-media.sosoo.top/{book}")
+#   - CF_PAGES_PROJECT_PREFIX  : Cloudflare Pages project prefix (default: "book-", e.g. "book-xiangtu")
+#   - ESA_PROJECT_PREFIX       : Alibaba Cloud ESA Pages project prefix (default: "book-")
+#   - EDGEONE_PROJECT_PREFIX   : (optional) EdgeOne Pages project prefix (default: "book-")
+#
+# GitHub Repository Secrets (Settings -> Secrets and variables -> Actions -> Secrets):
+#   - PRIVATE_BOOKS_TOKEN      : Fine-grained PAT (Contents: Read-only on Zven-X/book2html-books)
+#                                (Alternative: PRIVATE_BOOKS_DEPLOY_KEY SSH private key)
+#   - CLOUDFLARE_API_TOKEN     : Cloudflare API Token with Cloudflare Pages:Edit permission
+#   - CLOUDFLARE_ACCOUNT_ID    : Cloudflare Account ID
+#   - R2_BUCKET                : Cloudflare R2 bucket name (optional, for sync_r2=true)
+#   - R2_ENDPOINT              : (optional) defaults to https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com
+#   - R2_ACCESS_KEY_ID         : Cloudflare R2 S3 API Access Key ID
+#   - R2_SECRET_ACCESS_KEY     : Cloudflare R2 S3 API Secret Access Key
+#   - ESA_DEPLOY_WEBHOOK       : Alibaba Cloud ESA Pages Deploy Hook URL (primary CN line)
+#   - EDGEONE_API_TOKEN        : (optional) EdgeOne Pages CLI token
+#   - EDGEONE_DEPLOY_WEBHOOK   : (optional) EdgeOne Pages Deploy Hook URL
+
+name: Deploy Book Site
+
+on:
+  workflow_dispatch:
+    inputs:
+      book:
+        description: 'Book slug to build & deploy (e.g. xiangtu or _template)'
+        required: true
+        default: 'xiangtu'
+        type: string
+      deploy_target:
+        description: 'Target deployment line(s): all = Cloudflare Pages + Alibaba Cloud ESA'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - cloudflare
+          - esa
+          - edgeone
+          - build-only
+      sync_r2:
+        description: 'Sync local books/<slug>/public/assets to Cloudflare R2 before deploy'
+        required: false
+        default: false
+        type: boolean
+      media_base_url:
+        description: 'Override VITE_MEDIA_BASE_URL (leave empty to use https://book2html-media.sosoo.top/{book})'
+        required: false
+        default: ''
+        type: string
+  repository_dispatch:
+    types: [book-updated]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.book || github.event.client_payload.book || 'xiangtu' }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    env:
+      BOOK: ${{ inputs.book || github.event.client_payload.book || 'xiangtu' }}
+      DEPLOY_TARGET: ${{ inputs.deploy_target || github.event.client_payload.deploy_target || 'all' }}
+      SYNC_R2: ${{ inputs.sync_r2 || github.event.client_payload.sync_r2 || false }}
+      PRIVATE_BOOKS_REPO: ${{ vars.PRIVATE_BOOKS_REPO || 'Zven-X/book2html-books' }}
+
+    steps:
+      - name: Checkout public engine repo
+        uses: actions/checkout@v4
+
+      - name: Checkout private books repo (Token)
+        if: ${{ env.BOOK != '_template' && secrets.PRIVATE_BOOKS_TOKEN != '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_BOOKS_REPO }}
+          ref: ${{ vars.PRIVATE_BOOKS_REF || 'main' }}
+          token: ${{ secrets.PRIVATE_BOOKS_TOKEN }}
+          path: _private_books
+
+      - name: Checkout private books repo (Deploy Key fallback)
+        if: ${{ env.BOOK != '_template' && secrets.PRIVATE_BOOKS_TOKEN == '' && secrets.PRIVATE_BOOKS_DEPLOY_KEY != '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.PRIVATE_BOOKS_REPO }}
+          ref: ${{ vars.PRIVATE_BOOKS_REF || 'main' }}
+          ssh-key: ${{ secrets.PRIVATE_BOOKS_DEPLOY_KEY }}
+          path: _private_books
+
+      - name: Mount target book package
+        run: |
+          set -euo pipefail
+          if [ "$BOOK" = "_template" ]; then
+            echo "Using committed books/_template package."
+            exit 0
+          fi
+
+          if [ -d "_private_books/books/$BOOK" ]; then
+            rm -rf "books/$BOOK"
+            cp -R "_private_books/books/$BOOK" "books/$BOOK"
+            echo "Mounted books/$BOOK from $PRIVATE_BOOKS_REPO (books/$BOOK layout)."
+          elif [ -d "_private_books/$BOOK" ]; then
+            rm -rf "books/$BOOK"
+            cp -R "_private_books/$BOOK" "books/$BOOK"
+            echo "Mounted books/$BOOK from $PRIVATE_BOOKS_REPO (root layout)."
+          elif [ ! -f "books/$BOOK/index.ts" ]; then
+            echo "::error::Book '$BOOK' not found. Configure secrets.PRIVATE_BOOKS_TOKEN (or PRIVATE_BOOKS_DEPLOY_KEY) for $PRIVATE_BOOKS_REPO."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve VITE_MEDIA_BASE_URL
+        id: media-url
+        env:
+          INPUT_URL: ${{ inputs.media_base_url || github.event.client_payload.media_base_url || '' }}
+          TEMPLATE_URL: ${{ vars.MEDIA_BASE_URL_TEMPLATE || 'https://book2html-media.sosoo.top/{book}' }}
+        run: |
+          if [ -n "$INPUT_URL" ]; then
+            RESOLVED="$INPUT_URL"
+          elif [ "$BOOK" = "_template" ]; then
+            RESOLVED=""
+          elif [ -n "$TEMPLATE_URL" ]; then
+            RESOLVED="${TEMPLATE_URL//\{book\}/$BOOK}"
+          else
+            RESOLVED=""
+          fi
+          echo "url=$RESOLVED" >> "$GITHUB_OUTPUT"
+          echo "Resolved VITE_MEDIA_BASE_URL=${RESOLVED:-'(local relative /assets)'}"
+
+      - name: Typecheck & build target book
+        env:
+          VITE_MEDIA_BASE_URL: ${{ steps.media-url.outputs.url }}
+        run: |
+          npm run typecheck
+          BOOK="$BOOK" npm run build
+
+      - name: Verify build output
+        run: |
+          ls -lah "dist/$BOOK"
+          ls -lah "dist/$BOOK/assets"
+          test -f "dist/$BOOK/index.html"
+          test -f "dist/$BOOK/_headers"
+
+      - name: Sync media assets to Cloudflare R2 (optional)
+        if: ${{ env.SYNC_R2 == 'true' && secrets.R2_BUCKET != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/sync-media-r2.mjs "$BOOK"
+
+      - name: Upload built static site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ env.BOOK }}
+          path: dist/${{ env.BOOK }}
+          retention-days: 7
+
+      - name: Deploy to Cloudflare Pages (Global Line -> book2html-cf.sosoo.top)
+        if: ${{ (env.DEPLOY_TARGET == 'cloudflare' || env.DEPLOY_TARGET == 'all') && secrets.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PAGES_PROJECT_PREFIX: ${{ vars.CF_PAGES_PROJECT_PREFIX || 'book-' }}
+        run: |
+          PAGES_PROJECT="${CF_PAGES_PROJECT_PREFIX}${BOOK//_/-}"
+          echo "Deploying dist/$BOOK to Cloudflare Pages project: $PAGES_PROJECT"
+          npx wrangler@latest pages deploy "./dist/$BOOK" --project-name "$PAGES_PROJECT" --branch main
+
+      - name: Trigger Alibaba Cloud ESA Pages deployment (Primary CN Line -> book2html.sosoo.top)
+        if: ${{ (env.DEPLOY_TARGET == 'esa' || env.DEPLOY_TARGET == 'all') && secrets.ESA_DEPLOY_WEBHOOK != '' }}
+        env:
+          ESA_DEPLOY_WEBHOOK: ${{ secrets.ESA_DEPLOY_WEBHOOK }}
+        run: |
+          echo "Triggering Alibaba Cloud ESA Pages deploy webhook for book=$BOOK"
+          curl -fsSL -X POST "$ESA_DEPLOY_WEBHOOK"
+
+      - name: Deploy to Tencent Cloud EdgeOne Pages (Optional Fallback)
+        if: ${{ env.DEPLOY_TARGET == 'edgeone' && (secrets.EDGEONE_API_TOKEN != '' || secrets.EDGEONE_DEPLOY_WEBHOOK != '') }}
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          EDGEONE_DEPLOY_WEBHOOK: ${{ secrets.EDGEONE_DEPLOY_WEBHOOK }}
+          EDGEONE_PROJECT_PREFIX: ${{ vars.EDGEONE_PROJECT_PREFIX || 'book-' }}
+        run: |
+          if [ -n "$EDGEONE_API_TOKEN" ]; then
+            PROJECT_NAME="${EDGEONE_PROJECT_PREFIX}${BOOK//_/-}"
+            npx edgeone@latest pages deploy "./dist/$BOOK" -n "$PROJECT_NAME" -t "$EDGEONE_API_TOKEN"
+          elif [ -n "$EDGEONE_DEPLOY_WEBHOOK" ]; then
+            curl -fsSL -X POST "$EDGEONE_DEPLOY_WEBHOOK"
+          fi

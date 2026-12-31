@@ -6,10 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --noEmit",
     "preview": "vite preview --outDir dist/${BOOK:-xiangtu}",
     "new-book": "bash scripts/new_book.sh",
     "parse-epub": "python3 scripts/epub_to_raw.py",
-    "gen-videos": "python3 scripts/gen_videos.py"
+    "gen-videos": "python3 scripts/gen_videos.py",
+    "optimize-media": "node scripts/optimize-media.mjs",
+    "sync-media:r2": "node scripts/sync-media-r2.mjs",
+    "sync-media:r2:dry": "node scripts/sync-media-r2.mjs --dry-run"
   },
   "dependencies": {
     "gsap": "^3.12.7",

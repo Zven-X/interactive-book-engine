@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Film, Image as ImageIcon, Pause, Play } from 'lucide-react';
+import { MEDIA_BASE_URL, resolveMediaUrl } from '../utils/mediaUrl';
 
 interface MediaStageProps {
   imagePath: string;
@@ -73,15 +74,29 @@ function parseManifestPayload(data: unknown): ManifestMap {
   return result;
 }
 
+async function fetchManifest(url: string): Promise<ManifestMap | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json ? parseManifestPayload(json) : null;
+  } catch {
+    return null;
+  }
+}
+
 function getVideoManifest(): Promise<ManifestMap | null> {
   if (!manifestPromise) {
-    manifestPromise = fetch('/assets/videos/manifest.json')
-      .then((res) => {
-        if (!res.ok) return null;
-        return res.json();
-      })
-      .then((json) => (json ? parseManifestPayload(json) : null))
-      .catch(() => null);
+    const manifestPath = '/assets/videos/manifest.json';
+    const primaryUrl = resolveMediaUrl(manifestPath);
+    manifestPromise = fetchManifest(primaryUrl).then((parsed) => {
+      if (parsed) return parsed;
+      // Fallback to local same-origin manifest if external media CDN lacks CORS or manifest.json
+      if (MEDIA_BASE_URL && primaryUrl !== manifestPath) {
+        return fetchManifest(manifestPath);
+      }
+      return null;
+    });
   }
   return manifestPromise;
 }
@@ -176,7 +191,9 @@ export const MediaStage: React.FC<MediaStageProps> = ({
     }
   }, [isVisible, motionEnabled, videoAllowed, videoFailed, videoReady]);
 
-  const showVideo = Boolean(videoPath && videoAllowed && !videoFailed);
+  const resolvedImageUrl = resolveMediaUrl(imagePath);
+  const resolvedVideoUrl = videoPath ? resolveMediaUrl(videoPath) : undefined;
+  const showVideo = Boolean(resolvedVideoUrl && videoAllowed && !videoFailed);
 
   return (
     <figure
@@ -194,7 +211,7 @@ export const MediaStage: React.FC<MediaStageProps> = ({
       >
         {/* High-res Nano Banana illustration keyframe (always present as base & seamless fallback) */}
         <img
-          src={imagePath}
+          src={resolvedImageUrl}
           alt={alt}
           loading={priority || isHero ? 'eager' : 'lazy'}
           onLoad={() => setImgLoaded(true)}
@@ -213,11 +230,11 @@ export const MediaStage: React.FC<MediaStageProps> = ({
         />
 
         {/* Optional Veo ambient micro-motion video */}
-        {showVideo && (
+        {showVideo && resolvedVideoUrl && (
           <video
             ref={videoRef}
-            src={videoPath}
-            poster={imagePath}
+            src={resolvedVideoUrl}
+            poster={resolvedImageUrl}
             muted
             loop
             playsInline

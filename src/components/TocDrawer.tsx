@@ -107,7 +107,7 @@ export const TocDrawer: React.FC<TocDrawerProps> = ({
               className="flex items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C3] bg-[#F6F1E7] px-3 py-2.5 text-xs font-medium text-[#1F1D1A] transition hover:border-[#A66A38] hover:text-[#A66A38] cursor-pointer"
             >
               <BookOpenText className="h-3.5 w-3.5" />
-              <span>{book.raw.preface?.title || '序言'}</span>
+              <span>{book.copy.frontMatter?.prefaceTitle || '序言'}</span>
             </button>
             <button
               type="button"
@@ -117,7 +117,7 @@ export const TocDrawer: React.FC<TocDrawerProps> = ({
               className="flex items-center justify-center gap-1.5 rounded-xl border border-[#DFD5C3] bg-[#F6F1E7] px-3 py-2.5 text-xs font-medium text-[#1F1D1A] transition hover:border-[#4A6B5D] hover:text-[#4A6B5D] cursor-pointer"
             >
               <BookOpenText className="h-3.5 w-3.5" />
-              <span>{book.raw.postscript?.title || '后记'}</span>
+              <span>{book.copy.frontMatter?.postscriptTitle || '后记'}</span>
             </button>
           </div>
 

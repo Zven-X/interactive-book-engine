@@ -1,6 +1,5 @@
 import type { BookPackage, RawEpubData } from '@engine/types';
 import { ACTS, CHAPTERS, GRAPH_EDGES, GRAPH_NODES, HERO_DATA } from './data';
-import raw from './raw.json';
 import meta from './meta.json';
 import { labs } from './labs';
 
@@ -10,7 +9,7 @@ export const book: BookPackage = {
   chapters: CHAPTERS,
   graphNodes: GRAPH_NODES,
   graphEdges: GRAPH_EDGES,
-  raw: raw as unknown as RawEpubData,
+  loadRaw: () => import('./raw.json').then((m) => m.default as unknown as RawEpubData),
   labs,
   copy: {
     shortTitle: meta.title,

@@ -1,0 +1,13 @@
+{
+  // Optional Cloudflare Workers Static Assets configuration.
+  // Note: Workers Custom Domains require the domain's NS to be hosted on Cloudflare.
+  // For external DNS (e.g. Alibaba Cloud DNS for sosoo.top), use root `wrangler.jsonc`
+  // with Cloudflare Pages (`wrangler pages deploy`) instead.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "book-xiangtu",
+  "compatibility_date": "2026-01-01",
+  "assets": {
+    "directory": "../../dist/xiangtu",
+    "not_found_handling": "single-page-application"
+  }
+}

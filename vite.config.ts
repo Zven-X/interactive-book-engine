@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 // Select the book package with `BOOK=<slug>` (folder under books/).
@@ -32,8 +32,24 @@ const bookHtml = {
       .replaceAll('%E4%B9%A1', encodeURIComponent(meta.title.charAt(0))),
 };
 
+const outDir = `dist/${slug}`;
+
+// Copy default Cloudflare Workers Static Assets _headers file into dist/<slug>/_headers
+// unless the active book already defines its own public/_headers.
+const cloudflareHeaders = {
+  name: 'copy-cloudflare-headers',
+  apply: 'build' as const,
+  closeBundle: () => {
+    const src = path.resolve(__dirname, 'deploy/cloudflare/_headers');
+    const dst = path.resolve(__dirname, outDir, '_headers');
+    if (existsSync(src) && !existsSync(dst)) {
+      copyFileSync(src, dst);
+    }
+  },
+};
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), bookHtml],
+  plugins: [react(), tailwindcss(), bookHtml, cloudflareHeaders],
   publicDir: path.join(bookDir, 'public'),
   resolve: {
     alias: {
@@ -41,6 +57,6 @@ export default defineConfig({
       '@book': path.join(bookDir, 'index.ts'),
     },
   },
-  build: { outDir: `dist/${slug}` },
+  build: { outDir },
   server: { host: true, port: 5173 },
 });

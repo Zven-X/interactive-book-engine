@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenText,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Quote,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import type {
@@ -17,7 +19,7 @@ export type OriginalTextTarget = 'preface' | 'postscript' | string;
 interface OriginalTextDrawerProps {
   isOpen: boolean;
   targetId: OriginalTextTarget | null;
-  rawEpub: RawEpubData;
+  loadRaw: () => Promise<RawEpubData>;
   chapters: ChapterData[];
   onClose: () => void;
   onSelectTarget: (targetId: OriginalTextTarget) => void;
@@ -91,17 +93,47 @@ function renderParagraphWithHighlight(
 export const OriginalTextDrawer: React.FC<OriginalTextDrawerProps> = ({
   isOpen,
   targetId,
-  rawEpub,
+  loadRaw,
   chapters,
   onClose,
   onSelectTarget,
 }) => {
   const [fontSize, setFontSize] = useState<FontSizeOption>('md');
+  const [rawEpub, setRawEpub] = useState<RawEpubData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const highlightMarkRef = useRef<HTMLElement | null>(null);
+  const inFlightRef = useRef<Promise<RawEpubData> | null>(null);
 
-  // Ordered sequence: preface -> 14 chapters -> postscript
+  const ensureRawLoaded = useCallback(() => {
+    if (rawEpub) return;
+    setIsLoading(true);
+    setLoadError(null);
+    const req = inFlightRef.current ?? loadRaw();
+    inFlightRef.current = req;
+    req
+      .then((data) => {
+        setRawEpub(data);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        inFlightRef.current = null;
+        setLoadError('原著全文加载失败，请检查网络后重试。');
+        setIsLoading(false);
+      });
+  }, [loadRaw, rawEpub]);
+
+  // Trigger dynamic import only when the drawer is actually opened
+  useEffect(() => {
+    if (isOpen && !rawEpub) {
+      ensureRawLoaded();
+    }
+  }, [isOpen, rawEpub, ensureRawLoaded]);
+
+  // Ordered sequence: preface -> chapters -> postscript
   const orderedItems = useMemo(() => {
+    if (!rawEpub) return [];
     const list: Array<{
       id: OriginalTextTarget;
       label: string;
@@ -173,7 +205,61 @@ export const OriginalTextDrawer: React.FC<OriginalTextDrawerProps> = ({
     }
   }, [isOpen, targetId]);
 
-  if (!isOpen || !currentItem) return null;
+  if (!isOpen) return null;
+
+  if (!rawEpub || !currentItem) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="原著全文对照加载中"
+        className="fixed inset-0 z-50 flex justify-end bg-[#1F1D1A]/55 backdrop-blur-xs"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <aside className="flex h-full w-full max-w-2xl flex-col border-l border-[#D6C9B4] bg-[#FBF8F2] shadow-2xl">
+          <div className="flex items-center justify-between gap-3 border-b border-[#DFD5C3] bg-[#F6F1E7] px-5 py-4 sm:px-6">
+            <div className="flex items-center gap-2 text-xs font-medium tracking-[0.14em] text-[#857C70]">
+              <BookOpenText className="h-4 w-4 text-[#B8432E]" />
+              <span>原著全文对照</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭原著抽屉"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#DFD5C3] bg-[#FBF8F2] text-[#57524A] transition hover:border-[#1F1D1A] hover:text-[#1F1D1A] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+            {loadError ? (
+              <>
+                <p className="font-serif text-sm text-[#57524A]">{loadError}</p>
+                <button
+                  type="button"
+                  onClick={ensureRawLoaded}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#B8432E]/40 bg-[#B8432E]/10 px-4 py-1.5 text-xs font-medium text-[#B8432E] transition hover:bg-[#B8432E] hover:text-[#FBF8F2] cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>重新加载原著</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Loader2 className="h-6 w-6 animate-spin text-[#B8432E]" />
+                <p className="font-serif text-sm tracking-wide text-[#57524A]">
+                  {isLoading ? '正在展开原著卷帙……' : '正在准备原著正文……'}
+                </p>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    );
+  }
 
   const keyQuote = currentItem.chapterMeta?.keyQuote;
   const hasAssignedRef = { current: false };

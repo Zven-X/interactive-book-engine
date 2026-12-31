@@ -1,0 +1,38 @@
+# Private Books Repository (.gitignore template for Zven-X/book2html-books)
+#
+# Keep only lightweight book definitions in Git (a few hundred KB per book):
+#   - books/<slug>/meta.json, index.ts, data.ts, raw.json, media.json
+#   - books/<slug>/labs/**, scripts/**, docs/**/*.md
+#   - books/<slug>/public/assets/videos/manifest.json
+#
+# Exclude all heavy binary media assets (hosted on Cloudflare R2 via book2html-media.sosoo.top)
+# and raw uncompressed backups.
+
+.DS_Store
+*.log
+.env
+.env.*
+dist/
+node_modules/
+
+# Source ebooks & raw uncompressed media backups
+**/*.epub
+**/*.pdf
+**/*.mobi
+**/raw-assets/
+raw-assets/
+
+# Heavy binary images & videos anywhere in the repo (public/assets, docs screenshots, etc.)
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.webp
+**/*.avif
+**/*.gif
+**/*.mp4
+**/*.webm
+**/*.mov
+
+# Keep lightweight vector placeholders & video manifest
+!**/*.svg
+!**/public/assets/videos/manifest.json

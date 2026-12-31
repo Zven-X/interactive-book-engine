@@ -1,0 +1,20 @@
+{
+  // Alibaba Cloud ESA Pages configuration (Primary Mainland China ICP-filed line: book2html.sosoo.top).
+  // Root domain `sosoo.top` stays on Alibaba Cloud DNS (no NS migration required).
+  //
+  // Recommended build environment variables in ESA Pages console:
+  //   BOOK=xiangtu
+  //   VITE_MEDIA_BASE_URL=https://book2html-media.sosoo.top/xiangtu
+  //
+  // Caching strategy:
+  // - Recommended: configure ESA Console Cache Rules for `/assets/*` (max-age=31536000, immutable)
+  //   and `/index.html` (no-cache / must-revalidate).
+  // - Alternative: attach `"entry": "./deploy/esa/edge-cache-headers.js"` to enforce headers in Edge Routine.
+  "name": "book-xiangtu",
+  "installCommand": "npm ci",
+  "buildCommand": "BOOK=${BOOK:-xiangtu} npm run build",
+  "assets": {
+    "directory": "./dist/xiangtu",
+    "notFoundStrategy": "singlePageApplication"
+  }
+}

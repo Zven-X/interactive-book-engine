@@ -122,6 +122,8 @@ export interface BookCopy {
     desc: string;
     prefaceLabel: string;
     postscriptLabel: string;
+    prefaceTitle?: string;
+    postscriptTitle?: string;
   };
   companion?: { eyebrow: string; title: string; desc: string };
   footerTitle: string;
@@ -136,7 +138,10 @@ export interface BookPackage {
   chapters: ChapterData[];
   graphNodes: GraphNode[];
   graphEdges: GraphEdge[];
-  raw: RawEpubData;
+  /** Lazy loader for verbatim raw text (keeps raw.json out of the initial JS bundle). */
+  loadRaw: () => Promise<RawEpubData>;
+  /** Optional lightweight companion book metadata rendered without loading full raw.json. */
+  companionBooks?: CompanionBook[];
   copy: BookCopy;
   /** Book-specific interactive experiments, keyed by ActData.labId. */
   labs: Record<LabId, import('react').ComponentType>;
